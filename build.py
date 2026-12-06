@@ -115,12 +115,13 @@ def compile_plugin(platform, runtime, compiler, test):
         for path in sorted(resources.rglob("*")):
             if path.is_file():
                 module.write(path, path.relative_to(resources).as_posix())
-        module.write(ROOT / "caro_kann_logo_transparent.png", "caro-kann-logo.png")
     return output
 
 
 def brand(platform, target):
     png = (ROOT / "caro_kann_logo_transparent.png").read_bytes()
+    splash_1x = (ROOT / "caro_kann_splash.png").read_bytes()
+    splash_2x = (ROOT / "caro_kann_splash@2x.png").read_bytes()
     picture = base64.b64encode(png).decode("ascii")
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
@@ -150,14 +151,15 @@ def brand(platform, target):
                     data = ET.tostring(info, encoding="utf-8")
                 elif entry.filename.startswith("idea-ce") and entry.filename.endswith(".svg"):
                     data = svg
-                elif entry.filename == "idea_community_logo.png":
-                    data = png
+                elif entry.filename in ("idea_community_logo.png", "idea_community_logo_kotlin_15.png"):
+                    data = splash_1x
+                elif entry.filename in ("idea_community_logo@2x.png", "idea_community_logo_kotlin_15@2x.png"):
+                    data = splash_2x
                 branded.writestr(entry.filename, data)
     (target / "bin/caro-kann.svg").write_bytes(svg)
 
 
-def assemble(platform, runtime, plugin):
-    target = CACHE / "Caro-Kann"
+def assemble(platform, runtime, plugin, target=CACHE / "Caro-Kann"):
     print("Assembling Caro-Kann", flush=True)
     target.mkdir(exist_ok=True)
     shutil.copytree(platform, target, dirs_exist_ok=True)
@@ -196,7 +198,7 @@ def assemble(platform, runtime, plugin):
         "-Djb.consents.confirmation.enabled=false",
         "-Dide.check.windows.defender.rules=false",
         "-Dide.show.plugin.suggestions.on.open=false",
-        "-Didea.no.jre.check=true", "-Dsplash=false", "-Didea.plugins.compatible.build=IC-" + PLATFORM,
+        "-Didea.no.jre.check=true", "-Dsplash=true", "-Didea.plugins.compatible.build=IC-" + PLATFORM,
         "-Djna.boot.library.path=lib/jna/amd64", "-Djna.nosys=true", "-Djna.noclasspath=true",
         "-Dpty4j.preferred.native.folder=lib/pty4j", "-Dskiko.library.path=lib/skiko-awt-runtime-all",
         "-Dintellij.platform.runtime.repository.path=modules/module-descriptors.dat",

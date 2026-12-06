@@ -2,16 +2,25 @@
   "name": "Caro-Kann Dark",
   "dark": true,
   "author": "Caro-Kann",
+  "editorScheme": "Darcula",
   "colors": {
+    "header": "#0F0E11",
     "background": "#1A191C",
     "surface": "#232125",
     "border": "#353137",
     "accent": "#D75262",
     "selection": "#55313B",
-    "lightText": "#F0EAEB"
+    "lightText": "#F0EAEB",
+    "mutedText": "#8E858C"
   },
   "ui": {
     "Panel.background": "background",
+    "WelcomeScreen.background": "#151318",
+    "TitlePane.background": "header",
+    "TitlePane.inactiveBackground": "#141316",
+    "TitlePane.infoForeground": "lightText",
+    "TitlePane.inactiveInfoForeground": "mutedText",
+    "TitlePane.Button.hoverBackground": "#28232E",
     "ToolWindow.Header.background": "surface",
     "ToolWindow.Header.borderColor": "border",
     "Button.focusedBorderColor": "accent",

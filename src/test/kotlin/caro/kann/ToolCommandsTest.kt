@@ -7,6 +7,7 @@ fun main() {
     val root = Files.createTempDirectory("Caro-Kann şğ workspace ")
     try {
         adapterChecks(root)
+        welcomeChecks(root)
         cargoChecks(root)
     } finally {
         Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::delete) }
@@ -33,6 +34,45 @@ private fun adapterChecks(root: Path) {
     check(zet.parse(warning.replace("\"version\":1", "\"version\":2")) is OutputLine.Text)
     check(zet.parse("{unstructured") == OutputLine.Text("{unstructured"))
     check(ToolOutput(root, cargo = false, OutputFormat.TEXT).parse(warning) == OutputLine.Text(warning))
+}
+
+private fun welcomeChecks(root: Path) {
+    val plain = Files.createDirectory(root.resolve("plain-folder"))
+    check(detectWorkspaceKind(plain) == WorkspaceKind.FOLDER)
+
+    val zetByFile = Files.createDirectories(root.resolve("zet-sample/src")).parent
+    Files.writeString(zetByFile.resolve("src/main.zet"), "fn main() {}\n")
+    check(detectWorkspaceKind(zetByFile) == WorkspaceKind.ZET)
+
+    val zetByIcon = Files.createDirectory(root.resolve("Zet"))
+    Files.write(zetByIcon.resolve("zet.ico"), byteArrayOf(0))
+    check(detectWorkspaceKind(zetByIcon) == WorkspaceKind.ZET)
+
+    val rustWs = Files.createDirectory(root.resolve("rust-crate"))
+    Files.writeString(rustWs.resolve("Cargo.toml"), "[package]\nname = \"demo\"\nversion = \"0.1.0\"\n")
+    check(detectWorkspaceKind(rustWs) == WorkspaceKind.RUST)
+
+    Files.createDirectory(rustWs.resolve(".git"))
+    Files.writeString(rustWs.resolve(".git/HEAD"), "ref: refs/heads/feat/welcome-a1\n")
+    check(detectGitBranch(rustWs) == "feat/welcome-a1")
+
+    check(formatWorkspacePath("C:\\Users\\ASUS\\Desktop\\ProjeKöz\\Zet", "C:\\Users\\ASUS") == "~/Desktop/ProjeKöz/Zet")
+
+    listOf("caro-kann-logo.png", "zet-logo.png", "rust-logo.png").forEach { asset ->
+        val file = Path.of("src/main/resources", asset)
+        check(Files.isRegularFile(file)) { "Missing logo asset: $file" }
+        val img = javax.imageio.ImageIO.read(file.toFile())
+        check(img != null && img.width >= 256 && img.height >= 256) { "Invalid logo dimensions for $asset" }
+    }
+
+    mapOf("caro_kann_splash.png" to (640 to 400), "caro_kann_splash@2x.png" to (1280 to 800)).forEach { (asset, expected) ->
+        val file = Path.of(asset)
+        check(Files.isRegularFile(file)) { "Missing splash asset: $file" }
+        val img = javax.imageio.ImageIO.read(file.toFile())
+        check(img != null && img.width == expected.first && img.height == expected.second) {
+            "Invalid splash dimensions for $asset"
+        }
+    }
 }
 
 private fun cargoChecks(root: Path) {
