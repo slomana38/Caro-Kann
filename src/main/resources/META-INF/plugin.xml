@@ -1,0 +1,19 @@
+<idea-plugin>
+  <id>caro.kann.workspace</id>
+  <name>Caro-Kann Workspace</name>
+  <version>0.1.0</version>
+  <vendor>Caro-Kann</vendor>
+  <idea-version since-build="262.8665" until-build="262.*"/>
+  <depends>com.intellij.modules.platform</depends>
+  <extensions defaultExtensionNs="com.intellij">
+    <configurationType implementation="caro.kann.ToolConfigurationType"/>
+    <postStartupActivity implementation="caro.kann.CargoTargets"/>
+    <toolWindow id="Caro-Kann Problems" anchor="bottom" factoryClass="caro.kann.ProblemsWindow"/>
+    <welcomeFrameProvider implementation="caro.kann.CaroWelcomeFrameProvider" order="first"/>
+    <welcomeScreen implementation="caro.kann.CaroWelcomeProvider" order="first"/>
+    <themeProvider id="CaroKann.Dark" path="/CaroKann.theme.json"/>
+  </extensions>
+  <applicationListeners>
+    <listener class="caro.kann.InitialTheme" topic="com.intellij.ide.AppLifecycleListener"/>
+  </applicationListeners>
+</idea-plugin>

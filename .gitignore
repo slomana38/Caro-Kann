@@ -1,0 +1,5 @@
+/.build/
+/dist/
+/graphify-out/
+/.idea/
+/__pycache__/

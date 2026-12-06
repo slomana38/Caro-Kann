@@ -1,0 +1,24 @@
+{
+  "name": "Caro-Kann Dark",
+  "dark": true,
+  "author": "Caro-Kann",
+  "colors": {
+    "background": "#1A191C",
+    "surface": "#232125",
+    "border": "#353137",
+    "accent": "#D75262",
+    "selection": "#55313B",
+    "lightText": "#F0EAEB"
+  },
+  "ui": {
+    "Panel.background": "background",
+    "ToolWindow.Header.background": "surface",
+    "ToolWindow.Header.borderColor": "border",
+    "Button.focusedBorderColor": "accent",
+    "Component.focusColor": "accent",
+    "List.selectionBackground": "selection",
+    "List.selectionForeground": "lightText",
+    "Tree.selectionBackground": "selection",
+    "Tree.selectionForeground": "lightText"
+  }
+}
