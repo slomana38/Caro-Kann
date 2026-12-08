@@ -1,13 +1,14 @@
 <idea-plugin>
   <id>caro.kann.workspace</id>
   <name>Caro-Kann Workspace</name>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
   <vendor>Caro-Kann</vendor>
   <idea-version since-build="262.8665" until-build="262.*"/>
   <depends>com.intellij.modules.platform</depends>
   <extensions defaultExtensionNs="com.intellij">
     <configurationType implementation="caro.kann.ToolConfigurationType"/>
     <postStartupActivity implementation="caro.kann.CargoTargets"/>
+    <projectAttachProcessor implementation="caro.kann.WorkspaceAttachProcessor"/>
     <toolWindow id="Caro-Kann Problems" anchor="bottom" factoryClass="caro.kann.ProblemsWindow"/>
     <welcomeFrameProvider implementation="caro.kann.CaroWelcomeFrameProvider" order="first"/>
     <welcomeScreen implementation="caro.kann.CaroWelcomeProvider" order="first"/>
@@ -16,4 +17,13 @@
   <applicationListeners>
     <listener class="caro.kann.InitialTheme" topic="com.intellij.ide.AppLifecycleListener"/>
   </applicationListeners>
+  <actions>
+    <action id="CaroKann.WorkspaceFolders" class="caro.kann.WorkspaceFoldersAction" text="Workspace Folders…">
+      <add-to-group group-id="FileMenu" anchor="last"/>
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+    </action>
+    <action id="CaroKann.DetachWorkspaceFolder" class="caro.kann.DetachWorkspaceFolderAction" text="Detach Folder from Workspace">
+      <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+    </action>
+  </actions>
 </idea-plugin>

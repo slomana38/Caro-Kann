@@ -3,13 +3,14 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Caro-Kann")]
 [assembly: AssemblyDescription("Caro-Kann IDE")]
 [assembly: AssemblyProduct("Caro-Kann")]
-[assembly: AssemblyVersion("0.1.0.0")]
-[assembly: AssemblyFileVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.1.0")]
+[assembly: AssemblyFileVersion("0.1.1.0")]
 
 internal static class Launcher
 {
@@ -43,6 +44,10 @@ internal static class Launcher
                 WorkingDirectory = home,
                 UseShellExecute = false
             };
+            // Setup checks for this mutex while the installed IDE's runtime is active.
+            using (Mutex applicationInUse = File.Exists(Path.Combine(home, "Caro-Kann.installed"))
+                ? new Mutex(false, "CaroKann.Standalone.Installation.Active")
+                : null)
             using (Process process = Process.Start(start))
             {
                 process.WaitForExit();

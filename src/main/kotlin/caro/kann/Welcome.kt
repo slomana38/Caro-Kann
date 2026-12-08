@@ -1,6 +1,7 @@
 package caro.kann
 
 import com.intellij.ide.AppLifecycleListener
+import com.intellij.ide.GeneralLocalSettings
 import com.intellij.ide.RecentProjectListActionProvider
 import com.intellij.ide.RecentProjectsManager
 import com.intellij.ide.ReopenProjectAction
@@ -14,6 +15,7 @@ import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.fileChooser.FileChooser
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
 import com.intellij.openapi.ui.Messages
+import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.wm.WelcomeFrameProvider
 import com.intellij.openapi.wm.WelcomeScreen
 import com.intellij.openapi.wm.WelcomeScreenProvider
@@ -124,6 +126,35 @@ internal fun formatWorkspacePath(rawPath: String, userHome: String = System.getP
     return clean
 }
 
+internal fun defaultProjectsDirectory(userHome: String): Path =
+    Path.of(userHome, "Caro-KannProjects")
+
+internal fun resolveWorkspaceStartDirectory(
+    userHome: String,
+    configuredDirectory: String?,
+    setDefaultDirectory: (String) -> Unit = {},
+    createDirectories: (Path) -> Unit = { Files.createDirectories(it) },
+    isDirectory: (Path) -> Boolean = { Files.isDirectory(it) }
+): Path? {
+    val home = runCatching { Path.of(userHome) }.getOrNull() ?: return null
+    val default = runCatching { defaultProjectsDirectory(userHome) }.getOrNull() ?: return null
+    val configured = configuredDirectory?.takeIf(String::isNotBlank)
+        ?.let { runCatching { Path.of(it) }.getOrNull() }
+        ?.takeIf { runCatching { isDirectory(it) }.getOrDefault(false) }
+    val startDirectory = runCatching {
+        createDirectories(default)
+        configured ?: default
+    }.getOrElse {
+        configured ?: home.takeIf { path -> runCatching { isDirectory(path) }.getOrDefault(false) }
+    }
+    if (configuredDirectory.isNullOrBlank() && startDirectory == default &&
+        runCatching { isDirectory(default) }.getOrDefault(false)
+    ) {
+        runCatching { setDefaultDirectory(default.toString()) }
+    }
+    return startDirectory
+}
+
 class CaroWelcomeProvider : WelcomeScreenProvider {
     override fun isAvailable() = true
     override fun createWelcomeScreen(rootPane: JRootPane): WelcomeScreen = CaroWelcome()
@@ -228,7 +259,7 @@ private class CaroWelcome : WelcomeScreen {
         val monoFont = monoFont(11)
         val bottomMeta = JPanel(BorderLayout()).apply {
             isOpaque = false
-            add(JBLabel("v0.1.0").apply {
+            add(JBLabel("v0.1.1").apply {
                 foreground = Palette.TEXT_DIM
                 font = monoFont
             }, BorderLayout.WEST)
@@ -485,7 +516,24 @@ private class CaroWelcome : WelcomeScreen {
     private fun chooseFolder(create: Boolean) {
         val descriptor = FileChooserDescriptorFactory.createSingleFolderDescriptor()
             .withTitle(if (create) "Choose a Parent Folder" else "Open Workspace")
-        FileChooser.chooseFile(descriptor, null, content, null) { folder ->
+        val settings = GeneralLocalSettings.getInstance()
+        val userHome = System.getProperty("user.home").orEmpty()
+        val configuredDirectory = settings.defaultProjectDirectory
+        val startDirectory = resolveWorkspaceStartDirectory(userHome, configuredDirectory, setDefaultDirectory = {
+            settings.defaultProjectDirectory = it
+        })
+        val toSelect = startDirectory?.let { path ->
+            runCatching { LocalFileSystem.getInstance().refreshAndFindFileByNioFile(path) }.getOrNull()
+        }
+        if (toSelect == null) {
+            Messages.showErrorDialog(
+                content,
+                "Could not prepare a folder for the chooser. Check the projects directory and its permissions.",
+                "Cannot Open Folder"
+            )
+            return
+        }
+        FileChooser.chooseFile(descriptor, null, content, toSelect) { folder ->
             val base = folder.toNioPath()
             if (!create) {
                 ProjectUtil.openOrImport(base)
@@ -1255,6 +1303,11 @@ private class HiDpiBitmapIcon(private val source: BufferedImage, private val log
 
 class InitialTheme : AppLifecycleListener {
     override fun appFrameCreated(commandLineArgs: List<String>) {
+        val settings = GeneralLocalSettings.getInstance()
+        resolveWorkspaceStartDirectory(
+            System.getProperty("user.home").orEmpty(), settings.defaultProjectDirectory,
+            setDefaultDirectory = { settings.defaultProjectDirectory = it }
+        )
         val application = ApplicationManager.getApplication()
         if (application.isHeadlessEnvironment) return
         val applyTheme = Runnable {

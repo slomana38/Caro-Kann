@@ -8,11 +8,23 @@ fun main() {
     try {
         adapterChecks(root)
         welcomeChecks(root)
+        workspaceFolderChecks(root)
         cargoChecks(root)
     } finally {
         Files.walk(root).use { paths -> paths.sorted(Comparator.reverseOrder()).forEach(Files::delete) }
     }
     println("Caro-Kann tool tests passed")
+}
+
+private fun workspaceFolderChecks(root: Path) {
+    val primary = root.resolve("Zet")
+    val attached = root.resolve("Rust araçları")
+    val roots = listOf(primary, attached)
+    check(overlapsWorkspaceRoot(primary, roots))
+    check(overlapsWorkspaceRoot(root, roots))
+    check(overlapsWorkspaceRoot(attached.resolve("src"), roots))
+    check(!overlapsWorkspaceRoot(root.resolve("Rust araçları - ayrı"), roots))
+    check(!overlapsWorkspaceRoot(root.resolve("Zet testleri"), roots))
 }
 
 private fun adapterChecks(root: Path) {
@@ -57,6 +69,31 @@ private fun welcomeChecks(root: Path) {
     check(detectGitBranch(rustWs) == "feat/welcome-a1")
 
     check(formatWorkspacePath("C:\\Users\\ASUS\\Desktop\\ProjeKöz\\Zet", "C:\\Users\\ASUS") == "~/Desktop/ProjeKöz/Zet")
+
+    val projectsHome = Files.createDirectory(root.resolve("projects-home"))
+    val defaultProjects = defaultProjectsDirectory(projectsHome.toString())
+    check(defaultProjects == projectsHome.resolve("Caro-KannProjects"))
+    var savedDefault = ""
+    check(resolveWorkspaceStartDirectory(projectsHome.toString(), "", { savedDefault = it }) == defaultProjects)
+    check(savedDefault == defaultProjects.toString())
+    check(Files.isDirectory(defaultProjects))
+    val marker = Files.writeString(defaultProjects.resolve("keep.txt"), "preserve")
+    check(resolveWorkspaceStartDirectory(projectsHome.toString(), "") == defaultProjects)
+    check(Files.readString(marker) == "preserve")
+
+    val customProjects = Files.createDirectory(projectsHome.resolve("CustomProjects"))
+    val explicitSetting = customProjects.toString()
+    var overwrittenSetting = ""
+    check(resolveWorkspaceStartDirectory(projectsHome.toString(), explicitSetting, { overwrittenSetting = it }) == customProjects)
+    check(explicitSetting == customProjects.toString())
+    check(overwrittenSetting.isEmpty())
+    var savedAfterFailure = ""
+    check(resolveWorkspaceStartDirectory(
+        projectsHome.toString(), null,
+        setDefaultDirectory = { savedAfterFailure = it },
+        createDirectories = { throw java.io.IOException("denied") }
+    ) == projectsHome)
+    check(savedAfterFailure.isEmpty())
 
     listOf("caro-kann-logo.png", "zet-logo.png", "rust-logo.png").forEach { asset ->
         val file = Path.of("src/main/resources", asset)

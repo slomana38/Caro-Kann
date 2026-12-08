@@ -10,13 +10,14 @@ import re
 import shutil
 import subprocess
 import tarfile
+import tempfile
 from urllib.request import urlopen
 import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / ".build"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 PLATFORM = "262.8665.337"
 JBR = "jbrsdk-25.0.3-windows-x64-b508.16"
 KOTLIN = "2.3.20"
@@ -31,6 +32,7 @@ COMPILER_FILES = [
     ("org.jetbrains.kotlinx", "kotlinx-coroutines-core-jvm", "1.8.0", "9860906a1937490bf5f3b06d2f0e10ef451e65b95b269f22daf68a3d1f5065c5"),
     ("org.jetbrains", "annotations", "26.0.2", "2037be378980d3ba9333e97955f3b2cde392aa124d04ca73ce2eee6657199297"),
 ]
+INNO = ("6.7.4", "a549929319f9120716677c685535ca4671e4b937b5fdc87e2585f32d8eb30e8c")
 
 
 def download(url, target, expected):
@@ -230,19 +232,89 @@ def package(target):
     print(archive)
 
 
+def inno_compiler():
+    version, checksum = INNO
+    tools = CACHE / "setup-tools"
+    home = tools / f"inno-{version}"
+    if not (home / "ISCC.exe").exists():
+        url = f"https://github.com/jrsoftware/issrc/releases/download/is-{version.replace('.', '_')}/innosetup-{version}.exe"
+        setup = download(url, tools / f"innosetup-{version}.exe", checksum)
+        print("Extracting Inno Setup", flush=True)
+        # Portable mode unpacks the compiler without registry entries or an uninstaller.
+        subprocess.run([setup, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER", "/PORTABLE=1", f"/DIR={home}"], check=True)
+    return home / "ISCC.exe"
+
+
+def installer(target):
+    directory = ROOT / "dist"
+    directory.mkdir(exist_ok=True)
+    print("Compiling setup wizard", flush=True)
+    setup = directory / f"Caro-Kann-{VERSION}-setup-windows-x64.exe"
+    with tempfile.TemporaryDirectory(prefix="setup-output-", dir=CACHE) as staging:
+        subprocess.run([inno_compiler(), "/Q", f"/DAppVersion={VERSION}", f"/DAppSource={target}", f"/DOutputDir={staging}",
+                        ROOT / "installer/Caro-Kann.iss"], check=True)
+        (Path(staging) / setup.name).replace(setup)
+    print(setup)
+    return setup
+
+
+def bootstrap():
+    directory = ROOT / "dist"
+    directory.mkdir(exist_ok=True)
+    CACHE.mkdir(exist_ok=True)
+    output = directory / "Caro-Kann-Setup.exe"
+    csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
+    with tempfile.TemporaryDirectory(prefix="bootstrap-output-", dir=CACHE) as staging:
+        temporary = Path(staging) / output.name
+        subprocess.run([
+            csc, "/nologo", "/target:winexe", "/platform:x64", "/optimize+", "/codepage:65001",
+            f"/out:{temporary}", f"/win32icon:{ROOT / 'caro_kann.ico'}",
+            f"/win32manifest:{ROOT / 'installer/OnlineSetup.manifest'}",
+            "/reference:System.Net.Http.dll", "/reference:System.Runtime.Serialization.dll",
+            ROOT / "installer/OnlineSetup.cs", ROOT / "installer/GitHubRelease.cs",
+        ], check=True)
+        temporary.replace(output)
+    print(output)
+
+
+def checksums():
+    directory = ROOT / "dist"
+    lines = []
+    paths = list(directory.glob(f"Caro-Kann-{VERSION}-*"))
+    paths.extend(directory.glob("Caro-Kann-Setup.exe"))
+    for path in sorted(paths):
+        if path.suffix in (".zip", ".exe"):
+            with path.open("rb") as data:
+                lines.append(f"{hashlib.file_digest(data, 'sha256').hexdigest()} *{path.name}\n")
+    partial = directory / "SHA256SUMS.partial"
+    partial.write_text("".join(lines), encoding="ascii")
+    partial.replace(directory / "SHA256SUMS.txt")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--test", action="store_true", help="compile and run the tool adapter tests")
-    parser.add_argument("--app-only", action="store_true", help="assemble the unpacked application without making a ZIP")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--test", action="store_true", help="compile and run the tool adapter tests")
+    mode.add_argument("--app-only", action="store_true", help="assemble the unpacked application without making a ZIP or setup")
+    mode.add_argument("--setup-only", action="store_true", help="assemble the application and build only the offline installer")
+    mode.add_argument("--bootstrap-only", action="store_true", help="build only the unversioned online setup wizard")
     args = parser.parse_args()
     if os.name != "nt":
         parser.error("This build produces the Windows x64 application and must run on Windows.")
+    if args.bootstrap_only:
+        bootstrap()
+        checksums()
+        return
     platform, runtime, compiler = prepare()
     plugin = compile_plugin(platform, runtime, compiler, args.test)
     if not args.test:
         target = assemble(platform, runtime, plugin)
         if not args.app_only:
-            package(target)
+            if not args.setup_only:
+                package(target)
+                bootstrap()
+            installer(target)
+            checksums()
         print(target / "Caro-Kann.exe")
 
 

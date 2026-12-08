@@ -36,6 +36,7 @@ class ToolOptions : RunConfigurationOptions() {
     var executable by string("")
     var directory by string("")
     var arguments by string("")
+    var attachedCargoRoot by string("")
     var outputFormat by enum(OutputFormat.TEXT)
 }
 
@@ -230,16 +231,34 @@ class CargoTargets : ProjectActivity {
         if (!Files.isRegularFile(Path.of(root).resolve("Cargo.toml"))) return
         ApplicationManager.getApplication().invokeLater {
             if (project.isDisposed) return@invokeLater
-            val runManager = RunManager.getInstance(project)
-            val existing = runManager.getConfigurationSettingsList(ToolConfigurationType::class.java)
-            if (existing.isNotEmpty()) return@invokeLater
-            val configurations = Tool.entries.filter { it.cargoCommand != null }.map { tool ->
-                runManager.createConfiguration(tool.label, ToolConfigurationType::class.java).also { settings ->
-                    (settings.configuration as ToolConfiguration).options.tool = tool
-                    runManager.addConfiguration(settings)
-                }
-            }
-            runManager.selectedConfiguration = configurations.first()
+            registerCargoTargets(project)
         }
     }
+}
+
+internal fun registerCargoTargets(project: Project, attached: Path? = null) {
+    val manager = RunManager.getInstance(project)
+    val directory = attached?.toString().orEmpty()
+    val existing = manager.getConfigurationSettingsList(ToolConfigurationType::class.java)
+        .map { (it.configuration as ToolConfiguration).options }
+    if (existing.any { it.tool.cargoCommand != null && it.directory.orEmpty() == directory }) return
+    val configurations = Tool.entries.filter { it.cargoCommand != null }.map { tool ->
+        val name = if (attached == null) tool.label else "${tool.label} · ${attached.fileName ?: attached}"
+        val configuration = manager.createConfiguration(name, ToolConfigurationType::class.java)
+        val options = (configuration.configuration as ToolConfiguration).options
+        options.tool = tool
+        options.directory = directory
+        options.attachedCargoRoot = directory
+        manager.setUniqueNameIfNeeded(configuration)
+        manager.addConfiguration(configuration)
+        configuration
+    }
+    if (manager.selectedConfiguration == null) manager.selectedConfiguration = configurations.first()
+}
+
+internal fun removeAttachedCargoTargets(project: Project, folder: Path) {
+    val manager = RunManager.getInstance(project)
+    manager.getConfigurationSettingsList(ToolConfigurationType::class.java)
+        .filter { (it.configuration as ToolConfiguration).options.attachedCargoRoot == folder.toString() }
+        .forEach(manager::removeConfiguration)
 }
