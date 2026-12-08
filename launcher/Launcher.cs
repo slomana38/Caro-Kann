@@ -9,8 +9,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("Caro-Kann")]
 [assembly: AssemblyDescription("Caro-Kann IDE")]
 [assembly: AssemblyProduct("Caro-Kann")]
-[assembly: AssemblyVersion("0.1.1.0")]
-[assembly: AssemblyFileVersion("0.1.1.0")]
+[assembly: AssemblyVersion("0.1.2.0")]
+[assembly: AssemblyFileVersion("0.1.2.0")]
 
 internal static class Launcher
 {

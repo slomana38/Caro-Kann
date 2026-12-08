@@ -12,11 +12,9 @@ using System.Windows.Forms;
 internal sealed class OnlineSetup : Form
 {
     private readonly ComboBox language = new ComboBox();
-    private readonly TextBox token = new TextBox();
     private readonly Label heading = new Label();
     private readonly Label instructions = new Label();
     private readonly Label languageLabel = new Label();
-    private readonly Label tokenLabel = new Label();
     private readonly Label status = new Label();
     private readonly ProgressBar progress = new ProgressBar();
     private readonly Button install = new Button();
@@ -37,21 +35,20 @@ internal sealed class OnlineSetup : Form
     {
         AutoScaleMode = AutoScaleMode.Font;
         Font = new Font("Segoe UI", 10);
-        MinimumSize = new Size(610, 365);
-        ClientSize = new Size(610, 340);
+        MinimumSize = new Size(610, 325);
+        ClientSize = new Size(610, 295);
         StartPosition = FormStartPosition.CenterScreen;
         MaximizeBox = false;
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
         var layout = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, Padding = new Padding(22), ColumnCount = 2, RowCount = 7
+            Dock = DockStyle.Fill, Padding = new Padding(22), ColumnCount = 2, RowCount = 6
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 135));
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 66));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 62));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 23));
@@ -59,7 +56,7 @@ internal sealed class OnlineSetup : Form
         Controls.Add(layout);
 
         heading.Font = new Font(Font, FontStyle.Bold);
-        foreach (Label label in new[] { heading, instructions, status, languageLabel, tokenLabel })
+        foreach (Label label in new[] { heading, instructions, status, languageLabel })
         {
             label.Dock = DockStyle.Fill;
             label.TextAlign = ContentAlignment.MiddleLeft;
@@ -69,19 +66,14 @@ internal sealed class OnlineSetup : Form
         AddFullRow(layout, instructions, 1);
         layout.Controls.Add(languageLabel, 0, 2);
         layout.Controls.Add(language, 1, 2);
-        layout.Controls.Add(tokenLabel, 0, 3);
-        layout.Controls.Add(token, 1, 3);
-        AddFullRow(layout, status, 4);
+        AddFullRow(layout, status, 3);
         progress.Dock = DockStyle.Fill;
-        AddFullRow(layout, progress, 5);
+        AddFullRow(layout, progress, 4);
 
         language.DropDownStyle = ComboBoxStyle.DropDownList;
         language.Items.AddRange(new object[] { "English", "Türkçe" });
         language.SelectedIndex = 0;
         language.SelectedIndexChanged += (sender, args) => UpdateLanguage();
-        token.Dock = DockStyle.Fill;
-        token.UseSystemPasswordChar = true;
-        token.Text = Environment.GetEnvironmentVariable("CARO_KANN_GITHUB_TOKEN") ?? "";
 
         var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
         foreach (Button button in new[] { cancel, install })
@@ -90,7 +82,7 @@ internal sealed class OnlineSetup : Form
             button.MinimumSize = new Size(105, 30);
             buttons.Controls.Add(button);
         }
-        AddFullRow(layout, buttons, 6);
+        AddFullRow(layout, buttons, 5);
         AcceptButton = install;
         install.Click += async (sender, args) => await InstallAsync();
         cancel.Click += (sender, args) =>
@@ -130,10 +122,9 @@ internal sealed class OnlineSetup : Form
         Text = Phrase("Caro-Kann Setup", "Caro-Kann Kurulumu");
         heading.Text = Phrase("Install Caro-Kann", "Caro-Kann'ı kur");
         instructions.Text = Phrase(
-            "This wizard downloads the latest stable release from GitHub. For the private repository, enter a GitHub token with Contents: Read access.",
-            "Sihirbaz GitHub'daki en güncel kararlı sürümü indirir. Özel depo için Contents: Read yetkili bir GitHub erişim anahtarı girin.");
+            "This wizard downloads and verifies the latest stable release from GitHub.",
+            "Sihirbaz GitHub'daki en güncel kararlı sürümü indirip doğrular.");
         languageLabel.Text = Phrase("Setup language", "Kurulum dili");
-        tokenLabel.Text = Phrase("GitHub token", "GitHub anahtarı");
         install.Text = Phrase("Download and install", "İndir ve kur");
         cancel.Text = Phrase("Cancel", "İptal");
         status.Text = "";
@@ -151,22 +142,21 @@ internal sealed class OnlineSetup : Form
         string file = null;
         bool installed = false;
         pending = new CancellationTokenSource();
-        install.Enabled = language.Enabled = token.Enabled = false;
+        install.Enabled = language.Enabled = false;
         progress.Value = 0;
         try
         {
-            string credential = token.Text.Trim();
             status.Text = Phrase("Checking GitHub for the latest release…", "GitHub'da en güncel sürüm aranıyor…");
             using (var handler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
             using (var http = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(45) })
             {
                 var releases = new GitHubRelease(http);
-                var asset = await releases.LatestAsync(credential, pending.Token);
+                var asset = await releases.LatestAsync(pending.Token);
                 directory = Path.Combine(Path.GetTempPath(), "Caro-Kann-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(directory);
                 file = Path.Combine(directory, asset.Name);
                 status.Text = Phrase("Downloading ", "İndiriliyor: ") + asset.Name;
-                await releases.DownloadAsync(asset, credential, file, new Progress<int>(value => progress.Value = value), pending.Token);
+                await releases.DownloadAsync(asset, file, new Progress<int>(value => progress.Value = value), pending.Token);
             }
             pending.Token.ThrowIfCancellationRequested();
             childRunning = true;
@@ -177,6 +167,7 @@ internal sealed class OnlineSetup : Form
                 UseShellExecute = false,
                 WorkingDirectory = directory
             };
+            // Keep credentials left over from older wizards out of the installer and IDE.
             start.EnvironmentVariables.Remove("CARO_KANN_GITHUB_TOKEN");
             using (Process process = Process.Start(start))
             {
@@ -207,7 +198,7 @@ internal sealed class OnlineSetup : Form
             pending.Dispose();
             pending = null;
             childRunning = false;
-            cancel.Enabled = install.Enabled = language.Enabled = token.Enabled = true;
+            cancel.Enabled = install.Enabled = language.Enabled = true;
         }
         if (installed)
             Close();
@@ -218,8 +209,8 @@ internal sealed class OnlineSetup : Form
         switch (reason)
         {
             case "access":
-                return Phrase("GitHub denied access or no stable release is published. Check the token and repository access.",
-                    "GitHub erişimi reddetti veya yayımlanmış kararlı sürüm yok. Anahtarı ve depo erişimini kontrol edin.");
+                return Phrase("No stable release was found on GitHub, or GitHub temporarily rejected the request. Try again later.",
+                    "GitHub'da kararlı sürüm bulunamadı veya istek geçici olarak reddedildi. Daha sonra yeniden deneyin.");
             case "asset":
                 return Phrase("The latest release has no verifiable Windows x64 installer.",
                     "En güncel sürümde doğrulanabilir bir Windows x64 kurulum dosyası yok.");

@@ -21,8 +21,8 @@ python build.py
 
 Bu komut uygulamayı oluşturup kurulum ve taşınabilir dağıtımı paketler:
 
-- `dist/Caro-Kann-0.1.1-setup-windows-x64.exe` — çevrimdışı kurulum programı
-- `dist/Caro-Kann-0.1.1-windows-x64.zip` — taşınabilir uygulama
+- `dist/Caro-Kann-0.1.2-setup-windows-x64.exe` — çevrimdışı kurulum programı
+- `dist/Caro-Kann-0.1.2-windows-x64.zip` — taşınabilir uygulama
 - `dist/SHA256SUMS.txt` — dağıtım dosyalarının SHA-256 özetleri
 
 Yalnızca kurulum EXE'sini paketlemek için:
@@ -55,9 +55,9 @@ En son kararlı GitHub sürümünün çevrimdışı kurulum programını indiren
 python build.py --bootstrap-only
 ```
 
-Yerel çıktı sabit olarak `dist/Caro-Kann-Setup.exe` adını alır. Sihirbaz, özel `slomana38/Caro-Kann` deposundaki en son kararlı release'i kullanır; varsayılan dil İngilizcedir ve Türkçe seçilebilir. Depo özel olduğu için `Contents: Read-only` yetkili fine-grained GitHub personal access token gerekir. Token'ı maskeli alana yazın veya `CARO_KANN_GITHUB_TOKEN` ortam değişkenini kullanın.
+Yerel çıktı sabit olarak `dist/Caro-Kann-Setup.exe` adını alır. Sihirbaz, herkese açık `slomana38/Caro-Kann` deposundaki en son kararlı release'in kurulum asset'ini doğrudan GitHub'dan indirir ve GitHub'ın SHA-256 digest değerini doğrular. İndirme için GitHub hesabı, token veya ortam değişkeni gerekmez. Varsayılan dil İngilizcedir; sihirbazdan Türkçe seçilebilir.
 
-`v0.1.1`, ilk GitHub Release olacaktır. Her release'te tag ile sürümü eşleştirin: örneğin `v0.1.1` için `Caro-Kann-0.1.1-setup-windows-x64.exe` çevrimdışı kurulum dosyasını, `Caro-Kann-0.1.1-windows-x64.zip` taşınabilir paketi ve `SHA256SUMS.txt` özet dosyasını yükleyin. Setup EXE'si için GitHub release asset'inin SHA-256 digest değeri de bulunmalıdır; bootstrap sürüme uygun setup dosyasını ve digest'i doğrular.
+İlk GitHub Release `v0.1.1` etiketiyle yayımlandı. Sonraki release'lerde tag ile sürümü eşleştirin: örneğin `v0.1.2` için `Caro-Kann-0.1.2-setup-windows-x64.exe` çevrimdışı kurulum dosyasını, `Caro-Kann-0.1.2-windows-x64.zip` taşınabilir paketi ve `SHA256SUMS.txt` özet dosyasını yükleyin. Bootstrap, release asset'inin GitHub SHA-256 digest değerini doğrular.
 
 ## Workspace ve araçlar
 

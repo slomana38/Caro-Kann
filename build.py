@@ -17,7 +17,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / ".build"
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 PLATFORM = "262.8665.337"
 JBR = "jbrsdk-25.0.3-windows-x64-b508.16"
 KOTLIN = "2.3.20"

@@ -3,7 +3,6 @@ using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Net.Http.Headers;
 using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
@@ -22,10 +21,10 @@ internal sealed class GitHubRelease
         this.client = client;
     }
 
-    internal async Task<Asset> LatestAsync(string token, CancellationToken cancellation)
+    internal async Task<Asset> LatestAsync(CancellationToken cancellation)
     {
         using (HttpResponseMessage response = await SendAsync(new Uri(Repository + "/releases/latest"),
-            "application/vnd.github+json", token, cancellation))
+            "application/vnd.github+json", cancellation))
         {
             EnsureSuccess(response);
             using (cancellation.Register(response.Dispose))
@@ -54,11 +53,11 @@ internal sealed class GitHubRelease
         }
     }
 
-    internal async Task DownloadAsync(Asset asset, string token, string path, IProgress<int> progress,
+    internal async Task DownloadAsync(Asset asset, string path, IProgress<int> progress,
         CancellationToken cancellation)
     {
         var uri = new Uri(Repository + "/releases/assets/" + asset.Id.ToString(CultureInfo.InvariantCulture));
-        using (HttpResponseMessage apiResponse = await SendAsync(uri, "application/octet-stream", token, cancellation))
+        using (HttpResponseMessage apiResponse = await SendAsync(uri, "application/octet-stream", cancellation))
         {
             int status = (int)apiResponse.StatusCode;
             if (status >= 300 && status < 400)
@@ -69,7 +68,7 @@ internal sealed class GitHubRelease
                     (location.Host != "release-assets.githubusercontent.com" &&
                      location.Host != "objects.githubusercontent.com"))
                     throw new SetupFailure("download");
-                using (HttpResponseMessage response = await SendAsync(location, "application/octet-stream", "", cancellation))
+                using (HttpResponseMessage response = await SendAsync(location, "application/octet-stream", cancellation))
                     await WriteVerifiedAsync(response, asset, path, progress, cancellation);
                 return;
             }
@@ -77,18 +76,14 @@ internal sealed class GitHubRelease
         }
     }
 
-    private async Task<HttpResponseMessage> SendAsync(Uri uri, string accept, string token, CancellationToken cancellation)
+    private async Task<HttpResponseMessage> SendAsync(Uri uri, string accept, CancellationToken cancellation)
     {
         using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
         {
             request.Headers.UserAgent.ParseAdd("Caro-Kann-Setup/1.0");
             request.Headers.Accept.ParseAdd(accept);
             if (uri.Host == "api.github.com")
-            {
                 request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
-                if (!String.IsNullOrWhiteSpace(token))
-                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-            }
             return await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation);
         }
     }

@@ -1,7 +1,7 @@
 ﻿; Caro-Kann per-user setup wizard. Compiled by `python build.py` (see README).
 
 #ifndef AppVersion
-  #define AppVersion "0.1.1"
+  #define AppVersion "0.1.2"
 #endif
 #ifndef AppSource
   #define AppSource "..\.build\Caro-Kann"

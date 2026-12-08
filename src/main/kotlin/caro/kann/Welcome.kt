@@ -259,7 +259,7 @@ private class CaroWelcome : WelcomeScreen {
         val monoFont = monoFont(11)
         val bottomMeta = JPanel(BorderLayout()).apply {
             isOpaque = false
-            add(JBLabel("v0.1.1").apply {
+            add(JBLabel("v0.1.2").apply {
                 foreground = Palette.TEXT_DIM
                 font = monoFont
             }, BorderLayout.WEST)
